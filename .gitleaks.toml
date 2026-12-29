@@ -1,0 +1,10 @@
+# Only the fake passwords of the examples are accepted, any other one is still reported
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Fake passwords of the examples"
+condition = "AND"
+paths = ['''^exemples/.*\.pkrvars\.hcl$''']
+# gitleaks keeps the quotes in the value
+regexes = ['''^"?(strongpass|mypassword)"?$''']
