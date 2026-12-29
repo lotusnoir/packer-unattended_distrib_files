@@ -29,7 +29,13 @@ d-i apt-setup/cdrom/set-next boolean false
 d-i apt-setup/cdrom/set-failed boolean false
 d-i apt-setup/use_mirror boolean true
 d-i mirror/country string manual
+%{ if major_version == "11" ~}
+# End of the LTS: the security packages are only on the archive (404 on security.debian.org, the installer stops there)
+d-i mirror/http/hostname string archive.debian.org
+d-i apt-setup/security_host string archive.debian.org
+%{ else ~}
 d-i mirror/http/hostname string ftp.fr.debian.org
+%{ endif ~}
 d-i mirror/http/directory string /debian
 d-i mirror/http/proxy string ${http_proxy}
 
