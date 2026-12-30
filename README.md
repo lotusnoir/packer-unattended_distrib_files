@@ -34,11 +34,12 @@ The files and these two modules must be updated together: a template which uses 
 | `internet_install` | yes | no | yes | no |
 | `timezone`, `locales`, `keyboard_layout` | yes | yes | yes | no: `windows_language`, `windows_input_language` (2025) |
 | `disk_name` | no: chosen by the installer | yes | yes, except in BIOS for Oracle Linux 8, 9 and Red Hat: every disk is erased | no |
-| `disk_boot_size`, `disk_swap_size` (MB) | no: `atomic` recipe of the installer | yes | yes | no |
+| `disk_swap_size` (MB) | yes | yes | yes | no |
+| `disk_boot_size` (MB) | no: 746 | yes | yes | no |
 | `filesystem_type` | yes | no: ext4 | no: ext4 in BIOS, xfs in EFI (`/boot` is always ext4) | no |
 | `major_version` | yes | no | yes, always set it: `8`, `9` or `10` | no |
 | `kernel_uek` | no | no | Oracle Linux: `true` for the Oracle kernel (UEK), `false` by default | no |
-| `firmware` (`bios`, `efi` or `efi-secure`) | no: detected | yes | yes: partitions | no: one file for each |
+| `firmware` (`bios`, `efi` or `efi-secure`) | yes: partitions | yes | yes: partitions | no: one file for each |
 | `vm_name` | no | yes | no | no |
 | `windows_edition` | | | | 2025 |
 | `driver_version`, `drive_letter` | | | | 2025 on Proxmox, for the virtio drivers (2019 always reads `D:\2k19`) |

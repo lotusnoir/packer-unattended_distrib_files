@@ -80,8 +80,19 @@ d-i partman-auto/method string lvm
 d-i partman-lvm/device_remove_lvm boolean true
 d-i partman-lvm/confirm boolean true
 d-i partman-lvm/confirm_nooverwrite boolean true
-#atomic = all in one home=just home multi=separated
-d-i partman-auto/choose_recipe select atomic
+# Same layout and same LVM names as the "atomic" recipe of the installer, which ignores disk_swap_size
+# The sizes of the recipe are in MB of 1000 KB: 782 is 746 MiB
+d-i partman-auto/choose_recipe select packer
+d-i partman-auto/expert_recipe string packer :: \
+%{ if startswith(firmware, "efi") ~}
+    782 782 782 free $iflabel{ gpt } $reusemethod{ } method{ efi } format{ } . \
+    782 782 782 ext4 method{ format } format{ } use_filesystem{ } filesystem{ ext4 } mountpoint{ /boot } . \
+%{ else ~}
+    1 1 1 free $iflabel{ gpt } $reusemethod{ } method{ biosgrub } . \
+    782 782 782 ext4 $primary{ } $bootable{ } method{ format } format{ } use_filesystem{ } filesystem{ ext4 } mountpoint{ /boot } . \
+%{ endif ~}
+    2000 10000 -1 ${filesystem_type} $lvmok{ } lv_name{ root } method{ format } format{ } use_filesystem{ } filesystem{ ${filesystem_type} } mountpoint{ / } . \
+    ${ceil(disk_swap_size * 1.048576)} ${ceil(disk_swap_size * 1.048576)} ${ceil(disk_swap_size * 1.048576)} linux-swap $lvmok{ } lv_name{ swap_1 } method{ swap } format{ } .
 d-i partman-auto-lvm/guided_size string max
 d-i partman-partitioning/confirm_write_new_label boolean true
 d-i partman/choose_partition select finish
