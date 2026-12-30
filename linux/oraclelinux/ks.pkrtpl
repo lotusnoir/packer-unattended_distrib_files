@@ -1,18 +1,25 @@
 ########################################################################
-## ORACLE LINUX KICKSTART FILE
+## ORACLE LINUX 8, 9, 10 KICKSTART FILE
 ## philippe.leal
 ########################################################################
+# major_version: 8, 9 or 10. firmware: bios or efi. kernel_uek: Oracle kernel (UEK) instead of the Red Hat one
 
 ### Pre-script conditions to make the file more adaptative
 %pre
 #!/bin/sh
 if [ "${internet_install}" = true ]; then
   if [ -z "${http_proxy}" ]; then
-    echo "repo --name=\"ol10_AppStream\" --baseurl=\"https://yum.oracle.com/repo/OracleLinux/OL10/appstream/x86_64/\"" > /tmp/repo-include
-    echo "url --url=\"https://yum.oracle.com/repo/OracleLinux/OL10/baseos/latest/x86_64\"" >> /tmp/repo-include
+    echo "repo --name=\"ol${major_version}_AppStream\" --baseurl=\"https://yum.oracle.com/repo/OracleLinux/OL${major_version}/appstream/x86_64/\"" > /tmp/repo-include
+    echo "url --url=\"https://yum.oracle.com/repo/OracleLinux/OL${major_version}/baseos/latest/x86_64\"" >> /tmp/repo-include
+%{ if kernel_uek ~}
+    echo "repo --name=\"ol${major_version}_UEKR${major_version == "8" ? "7" : "8"}\" --baseurl=\"https://yum.oracle.com/repo/OracleLinux/OL${major_version}/UEKR${major_version == "8" ? "7" : "8"}/x86_64/\"" >> /tmp/repo-include
+%{ endif ~}
   else
-    echo "repo --name=\"ol10_AppStream\" --baseurl=\"https://yum.oracle.com/repo/OracleLinux/OL10/appstream/x86_64/\" --proxy=${http_proxy}" > /tmp/repo-include
-    echo "url --url=\"https://yum.oracle.com/repo/OracleLinux/OL10/baseos/latest/x86_64\" --proxy=${http_proxy}" >> /tmp/repo-include
+    echo "repo --name=\"ol${major_version}_AppStream\" --baseurl=\"https://yum.oracle.com/repo/OracleLinux/OL${major_version}/appstream/x86_64/\" --proxy=${http_proxy}" > /tmp/repo-include
+    echo "url --url=\"https://yum.oracle.com/repo/OracleLinux/OL${major_version}/baseos/latest/x86_64\" --proxy=${http_proxy}" >> /tmp/repo-include
+%{ if kernel_uek ~}
+    echo "repo --name=\"ol${major_version}_UEKR${major_version == "8" ? "7" : "8"}\" --baseurl=\"https://yum.oracle.com/repo/OracleLinux/OL${major_version}/UEKR${major_version == "8" ? "7" : "8"}/x86_64/\" --proxy=${http_proxy}" >> /tmp/repo-include
+%{ endif ~}
   fi
 else
   echo "cdrom" > /tmp/repo-include
@@ -67,20 +74,44 @@ firewall --disabled
 
 #########################################################
 # Partition information
+%{ if firmware != "bios" ~}
 clearpart --drives=${disk_name} --all --initlabel
-#part biosboot --fstype=biosboot --size=1 --ondisk=${disk_name}
 part /boot/efi --fstype=efi --size=600 --label=efi
 part /boot --fstype=ext4 --size=${disk_boot_size} --label=boot
 part pv.01 --size=1 --grow
 volgroup vg0 pv.01
 logvol swap --vgname=vg0 --name=swap --size=${disk_swap_size}
 logvol /    --vgname=vg0 --name=root --fstype=xfs --percent=100
-#part swap --asprimary --size=${disk_swap_size} --label=swap
-#part / --fstype=ext4 --grow --label=root
 bootloader --timeout=1
+%{ else ~}
+%{ if major_version == "10" ~}
+# The installer uses GPT since the version 10: the first partition is needed to boot in BIOS
+zerombr
+ignoredisk --only-use=${disk_name}
+clearpart --all --initlabel --disklabel=gpt
+
+part biosboot --fstype=biosboot --size=1 --ondisk=${disk_name}
+part /boot    --fstype=ext4     --size=${disk_boot_size} --ondisk=${disk_name} --asprimary
+part pv.01    --fstype=lvmpv    --size=1    --grow      --ondisk=${disk_name}
+
+volgroup vg0 pv.01
+logvol swap --vgname=vg0 --size=${disk_swap_size} --name=swap
+logvol / --fstype=ext4 --vgname=vg0 --percent=100 --name=root --grow
+
+bootloader --location=mbr --boot-drive=${disk_name}
+%{ else ~}
+clearpart --all --initlabel
+part /boot --fstype=ext4 --size=${disk_boot_size} --asprimary
+part pv.NMo8Vr --grow --size=1
+volgroup vg0 --pesize=4096 pv.NMo8Vr
+logvol swap --name=swap --vgname=vg0 --grow --size=${disk_swap_size}
+logvol / --fstype=ext4 --name=root --vgname=vg0 --percent=100
+%{ endif ~}
+%{ endif ~}
 
 #########################################################
 # Packages selection
+%{ if major_version == "10" ~}
 %packages --ignoremissing --excludedocs
 @legacy-unix
 @system-tools
@@ -92,7 +123,9 @@ bash
 tar
 bzip2
 perl
+%{ if kernel_uek ~}
 kernel-uek
+%{ endif ~}
 
 ##Cant remove package for a minimal installl if base / core selected
 -abrt*
@@ -108,7 +141,9 @@ kernel-uek
 -ppp
 -fprintd
 -hidd
+%{ if kernel_uek ~}
 -kernel
+%{ endif ~}
 # unnecessary firmware
 -aic94xx-firmware
 -atmel-firmware
@@ -132,16 +167,50 @@ kernel-uek
 -microcode_ctl
 %end
 
-## 399 packages - remove the list above to reduce even more
-#%packages --ignoremissing
-#@guest-agents
-#sudo
-#lvm2
-#python3
-#%end
-
 %addon com_redhat_kdump --disable
 %end
+%{ else ~}
+%packages --ignoremissing
+@guest-agents
+@legacy-unix
+@system-tools
+sudo
+lvm2
+python3
+bash
+tar
+bzip2
+%{ if kernel_uek ~}
+kernel-uek
+%{ endif ~}
+##Cant remove package for a minimal installl if base / core selected
+-abrt*
+-aic94xx-firmware*
+-alsa-*
+-biosdevname
+-btrfs-progs*
+-dhclient
+-dhcp*
+-dracut-network
+-iprutils
+-ivtv*
+-iwl*firmware
+-libertas*
+-kexec-tools
+-plymouth*
+-postfix
+-microcode_ctl
+-btrfs-progs*
+-fprintd-pam
+-intltool
+-ppp
+-fprintd
+-hidd
+%{ if kernel_uek ~}
+-kernel
+%{ endif ~}
+%end
+%{ endif ~}
 
 #########################################################
 #Post command to pass (sudo with nopasswd for local user)
@@ -150,8 +219,10 @@ systemctl enable sshd
 echo "${ssh_username} ALL=(ALL) NOPASSWD:ALL" > /etc/sudoers.d/${ssh_username}
 chmod 440 /etc/sudoers.d/${ssh_username}
 chage -M -1 ${ssh_username}
+%{ if major_version == "10" ~}
 systemctl enable --now vmtoolsd
 mkdir -p /etc/sysconfig/network-scripts
+%{ endif ~}
 %end
 
 # Automatic reboot at the end

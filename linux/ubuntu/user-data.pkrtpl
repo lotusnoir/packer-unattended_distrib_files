@@ -34,14 +34,30 @@ autoinstall:
         wipe: superblock-recursive
         preserve: false
         name: main_disk
+%{ if firmware == "bios" ~}
         grub_device: true
+%{ endif ~}
       - id: partition-0
         type: partition
         device: disk-${disk_name}
+%{ if firmware == "bios" ~}
         size: 1M
         flag: bios_grub
         number: 1
         preserve: false
+%{ else ~}
+        size: 512M
+        flag: boot
+        number: 1
+        preserve: false
+        wipe: superblock-recursive
+        grub_device: true
+      - id: format-efi
+        type: format
+        volume: partition-0
+        fstype: fat32
+        preserve: false
+%{ endif ~}
       - device: disk-${disk_name}
         size: ${disk_boot_size}M
         wipe: superblock-recursive
@@ -86,6 +102,12 @@ autoinstall:
         path: /boot
         type: mount
         id: mount-0
+%{ if firmware != "bios" ~}
+      - device: format-efi
+        path: /boot/efi
+        type: mount
+        id: mount-efi
+%{ endif ~}
     version: 1
   identity:
     hostname: ${vm_name}

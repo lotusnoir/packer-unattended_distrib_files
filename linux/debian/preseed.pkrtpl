@@ -1,11 +1,28 @@
-# kill dhcp to avoid taking dns name
-d-i preseed/early_command string kill-all-dhcp; netcfg
+# Remove the drives which are not the installation one, such as the CD of this file: it has been read, and apt would stop the
+# installation because it has no packages.
+# Then, over HTTP, the network has already been configured: start again to avoid taking the dns name given by the DHCP
+d-i preseed/early_command string \
+    for drive in /sys/block/sr*; do \
+        [ ! -e $drive ] || grep -q "^/dev/$(basename $drive) /cdrom " /proc/mounts || echo 1 > $drive/device/delete; \
+    done; \
+    if grep -q url= /proc/cmdline; then \
+        kill-all-dhcp; netcfg; \
+    fi
+
+%{ if alltrue([for value in [net_ip, net_gateway, net_netmask, net_dns] : value != null && value != ""]) ~}
+# Static address. Over HTTP, these values replace the ones of the boot command
+d-i netcfg/disable_autoconfig boolean true
+d-i netcfg/get_ipaddress string ${net_ip}
+d-i netcfg/get_netmask string ${net_netmask}
+d-i netcfg/get_gateway string ${net_gateway}
+d-i netcfg/get_nameservers string ${replace(net_dns, ",", " ")}
+d-i netcfg/confirm_static boolean true
+%{ endif ~}
 
 # Locale
-d-i debian-installer/language string en
+d-i debian-installer/language string ${split("_", locales)[0]}
 d-i debian-installer/country string FR
-d-i debian-installer/locale string en_US
-d-i debian-installer/locale string en_US.UTF-8
+d-i debian-installer/locale string ${locales}
 
 # Set hostname
 d-i netcfg/hostname string debian
@@ -19,7 +36,8 @@ d-i time/zone string ${timezone}
 d-i console-setup/ask_detect boolean false
 d-i keyboard-configuration/modelcode string pc105
 d-i keyboard-configuration/layoutcode string ${keyboard_layout}
-d-i keyboard-configuration/xkb-keymap select ${keyboard_layout}
+# The installer only knows fr(latin9), it silently takes us instead of fr
+d-i keyboard-configuration/xkb-keymap select ${keyboard_layout == "fr" ? "fr(latin9)" : keyboard_layout}
 d-i keyboard-configuration/unsupported_layout boolean true
 d-i keymap select ${keyboard_layout}
 
@@ -27,6 +45,7 @@ d-i keymap select ${keyboard_layout}
 d-i apt-setup/cdrom/set-first boolean false
 d-i apt-setup/cdrom/set-next boolean false
 d-i apt-setup/cdrom/set-failed boolean false
+%{ if internet_install ~}
 d-i apt-setup/use_mirror boolean true
 d-i mirror/country string manual
 %{ if major_version == "11" ~}
@@ -38,6 +57,12 @@ d-i mirror/http/hostname string ftp.fr.debian.org
 %{ endif ~}
 d-i mirror/http/directory string /debian
 d-i mirror/http/proxy string ${http_proxy}
+%{ else ~}
+# Everything comes from the ISO: it must be the DVD, the netinst one does not have all the packages
+d-i apt-setup/use_mirror boolean false
+d-i apt-setup/services-select multiselect
+d-i apt-setup/disable-cdrom-entries boolean true
+%{ endif ~}
 
 # Users/passwords
 d-i passwd/root-login boolean true
@@ -67,7 +92,12 @@ d-i partman/confirm_nooverwrite boolean true
 d-i base-installer/install-recommends boolean false
 d-i base-installer/kernel/image string linux-image-amd64
 tasksel tasksel/first multiselect standard, ssh-server
+%{ if internet_install ~}
 d-i pkgsel/include string vim sudo open-vm-tools
+%{ else ~}
+# open-vm-tools is not on the first DVD of Debian 12 and 13: the installation would stop
+d-i pkgsel/include string vim sudo
+%{ endif ~}
 d-i pkgsel/upgrade select safe-upgrade
 popularity-contest popularity-contest/participate boolean false
 

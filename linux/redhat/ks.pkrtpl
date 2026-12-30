@@ -1,24 +1,22 @@
-#########################################################################
-### REDHAT KICKSTART FILE
-### philippe.leal
-#########################################################################
+########################################################################
+## RED HAT 8, 9, 10 KICKSTART FILE
+## philippe.leal
+########################################################################
+# major_version: 8, 9 or 10. firmware: bios or efi
 
 ### Pre-script conditions to make the file more adaptative
 %pre
 #!/bin/sh
 if [ "${internet_install}" = true ]; then
+  # This server only answers to the computers registered with a subscription: prefer the DVD, internet_install = false
   if [ -z "${http_proxy}" ]; then
-    echo "repo --name=\"baseos\" --baseurl=\"https://cdn.redhat.com/content/dist/rhel${major_version}/${major_version}/x86_64/baseos/os\" " > /tmp/repo-include
-    echo "url --url=\"https://cdn.redhat.com/content/dist/rhel${major_version}/${major_version}/x86_64/baseos/os\"" >> /tmp/repo-include
+    echo "url --url=\"https://cdn.redhat.com/content/dist/rhel${major_version}/${major_version}/x86_64/baseos/os\"" > /tmp/repo-include
+    echo "repo --name=\"appstream\" --baseurl=\"https://cdn.redhat.com/content/dist/rhel${major_version}/${major_version}/x86_64/appstream/os\"" >> /tmp/repo-include
   else
-    echo "repo --name=\"baseos\" --baseurl=\"https://cdn.redhat.com/content/dist/rhel${major_version}/${major_version}/x86_64/baseos/os\" --proxy=${http_proxy}" > /tmp/repo-include
-    echo "url --url=\"https://cdn.redhat.com/content/dist/rhel${major_version}/${major_version}/x86_64/baseos/os\" --proxy=${http_proxy}" >> /tmp/repo-include
-
-    echo "repo --name appstream --baseurl https://cdn.redhat.com/content/dist/rhel${major_version}/${major_version}/x86_64/appstream/os --proxy=${http_proxy}" > /tmp/repo-include
-    echo "url --url https://cdn.redhat.com/content/dist/rhel${major_version}/${major_version}/x86_64/appstream/os --proxy=${http_proxy}" >> /tmp/repo-include
+    echo "url --url=\"https://cdn.redhat.com/content/dist/rhel${major_version}/${major_version}/x86_64/baseos/os\" --proxy=${http_proxy}" > /tmp/repo-include
+    echo "repo --name=\"appstream\" --baseurl=\"https://cdn.redhat.com/content/dist/rhel${major_version}/${major_version}/x86_64/appstream/os\" --proxy=${http_proxy}" >> /tmp/repo-include
   fi
 else
-  echo "install" > /tmp/repo-include
   echo "cdrom" > /tmp/repo-include
 fi
 
@@ -69,12 +67,29 @@ firewall --disabled
 
 #########################################################
 # Partition information
+%{ if firmware != "bios" ~}
+clearpart --drives=${disk_name} --all --initlabel
+part /boot/efi --fstype=efi --size=600 --label=efi
+part /boot --fstype=ext4 --size=${disk_boot_size} --label=boot
+part pv.01 --size=1 --grow
+volgroup vg0 pv.01
+logvol swap --vgname=vg0 --name=swap --size=${disk_swap_size}
+logvol /    --vgname=vg0 --name=root --fstype=xfs --percent=100
+bootloader --timeout=1
+%{ else ~}
+%{ if major_version == "10" ~}
+# The installer uses GPT since the version 10: this partition is needed to boot in BIOS
+clearpart --all --initlabel --disklabel=gpt
+part biosboot --fstype=biosboot --size=1
+%{ else ~}
 clearpart --all --initlabel
+%{ endif ~}
 part /boot --fstype=ext4 --size=${disk_boot_size} --asprimary
 part pv.NMo8Vr --grow --size=1
 volgroup vg0 --pesize=4096 pv.NMo8Vr
 logvol swap --name=swap --vgname=vg0 --grow --size=${disk_swap_size}
 logvol / --fstype=ext4 --name=root --vgname=vg0 --percent=100
+%{ endif ~}
 
 #########################################################
 # Packages selection
