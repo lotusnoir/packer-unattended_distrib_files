@@ -104,6 +104,7 @@ Several DNS servers are separated by commas: `net_dns = "10.1.80.155,10.1.80.156
   the address of the VM and cannot stop its system: set `ssh_host` to the value of `net_ip`, `disable_ip_wait = true` and
   `shutdown_command = "sudo -n poweroff"`, as in
   [debian12_cdrom.pkrvars.hcl](https://github.com/lotusnoir/packer-vsphere_template/blob/main/exemples/debian12_cdrom.pkrvars.hcl).
+- Rocky Linux and Oracle Linux: the proxy must accept `download.rockylinux.org` or `yum.oracle.com` for the address of the VM (`net_ip`).
 - Red Hat: the packages of the Internet need a subscription, use a DVD.
 - Ubuntu: the ISO has everything, this variable is not used.
 
@@ -201,6 +202,8 @@ Each distribution has one file for all its versions. It follows two variables, p
     kernel_uek    = true   # Oracle Linux only, false by default
 
 The installer finds the kickstart by itself on the CD, with `inst.ks=cdrom:/<file>`.
+
+If the installation fails, the installer stops and its error stays on the console of the VM. Packer waits until its timeout, then deletes the VM.
 
 EFI, and BIOS since the version 10 (grub):
 

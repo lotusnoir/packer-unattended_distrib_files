@@ -225,5 +225,12 @@ mkdir -p /etc/sysconfig/network-scripts
 %{ endif ~}
 %end
 
+#########################################################
+# If the installation fails, keep the error on the screen: the installer would restart after 3 minutes and eject the CD,
+# and the VM would stay on the boot manager. The usual reason is a repository refused by the proxy
+%onerror
+while true; do sleep 3600; done
+%end
+
 # Automatic reboot at the end
 reboot --eject
